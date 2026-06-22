@@ -23,6 +23,11 @@ struct Cli {
     /// Path to the workflow contract. Defaults to `./WORKFLOW.md`.
     #[arg(value_name = "path-to-WORKFLOW.md")]
     workflow_path: Option<PathBuf>,
+
+    /// Validate the workflow and configuration, then exit without polling the tracker or
+    /// launching any agents. Useful for checking `WORKFLOW.md` safely before a real run.
+    #[arg(long, visible_alias = "dry-run")]
+    validate: bool,
 }
 
 /// Entry point invoked by `main`. Returns process exit code: success on clean shutdown,
@@ -64,6 +69,35 @@ async fn run_inner() -> anyhow::Result<()> {
     config
         .validate_for_dispatch()
         .context("dispatch configuration is invalid")?;
+
+    // `--validate` / `--dry-run`: report success and exit without side effects.
+    if cli.validate {
+        // Surface effective settings an operator most often wants to confirm.
+        let owner = config.tracker.owner.as_deref().unwrap_or("");
+        let project = config
+            .tracker
+            .project_number
+            .map(|n| n.to_string())
+            .unwrap_or_default();
+        info!(
+            workflow = %path.display(),
+            tracker_owner = owner,
+            tracker_project_number = %project,
+            active_states = ?config.tracker.active_states,
+            poll_interval_ms = config.polling.interval_ms,
+            max_concurrent_agents = config.agent.max_concurrent_agents,
+            agent_command = %config.copilot.command,
+            "configuration is valid"
+        );
+        println!(
+            "OK: {} is valid (tracker=github owner={} project_number={}, agent='{}').",
+            path.display(),
+            owner,
+            project,
+            config.copilot.command
+        );
+        return Ok(());
+    }
 
     let tracker = Arc::new(
         GithubProjectsTracker::from_config(config.tracker.clone())

@@ -80,3 +80,58 @@ fn help_flag_succeeds() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("WORKFLOW.md"));
 }
+
+#[test]
+fn validate_flag_succeeds_on_valid_config_without_running() {
+    let dir = tempfile::tempdir().unwrap();
+    let wf = dir.path().join("WORKFLOW.md");
+    std::fs::write(
+        &wf,
+        "---\ntracker:\n  kind: github\n  owner: acme\n  project_number: 7\n  token: t\n---\nprompt body",
+    )
+    .unwrap();
+
+    // --validate must return quickly and exit 0 without entering the poll loop.
+    let out = bin()
+        .arg("--validate")
+        .arg(&wf)
+        .output()
+        .expect("run symphony --validate");
+    assert!(out.status.success(), "valid config should exit 0");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("OK"), "stdout was: {stdout}");
+}
+
+#[test]
+fn validate_flag_fails_on_invalid_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let wf = dir.path().join("WORKFLOW.md");
+    std::fs::write(&wf, "---\ntracker:\n  kind: github\n---\nbody").unwrap();
+
+    let out = bin()
+        .arg("--validate")
+        .arg(&wf)
+        .env_remove("GITHUB_TOKEN")
+        .env_remove("GH_TOKEN")
+        .output()
+        .expect("run symphony --validate");
+    assert!(!out.status.success(), "invalid config should exit nonzero");
+}
+
+#[test]
+fn dry_run_alias_works() {
+    let dir = tempfile::tempdir().unwrap();
+    let wf = dir.path().join("WORKFLOW.md");
+    std::fs::write(
+        &wf,
+        "---\ntracker:\n  kind: github\n  owner: acme\n  project_number: 7\n  token: t\n---\nbody",
+    )
+    .unwrap();
+
+    let out = bin()
+        .arg("--dry-run")
+        .arg(&wf)
+        .output()
+        .expect("run symphony --dry-run");
+    assert!(out.status.success());
+}

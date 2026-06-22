@@ -51,12 +51,16 @@ cargo test
 ## Usage
 
 ```bash
-# Uses ./WORKFLOW.md by default.
-symphony
+symphony            # uses ./WORKFLOW.md by default
 
-# Or pass an explicit workflow path.
-symphony path/to/WORKFLOW.md
+symphony path/to/WORKFLOW.md   # explicit workflow path
+
+symphony --validate            # check WORKFLOW.md + config, then exit (no polling, no agents)
 ```
+
+`--validate` (alias `--dry-run`) loads the workflow, builds and validates the effective
+configuration, prints a summary, and exits — without contacting GitHub or launching any
+Copilot session. Use it to safely check a new or edited `WORKFLOW.md` before a real run.
 
 Logging goes to stderr. Control verbosity with `RUST_LOG` (e.g. `RUST_LOG=debug`) and set
 `SYMPHONY_LOG_JSON=1` for JSON-formatted logs.
