@@ -16,8 +16,12 @@ use crate::domain::{BlockerRef, Issue};
 
 const PAGE_SIZE: u64 = 50;
 const FIELD_VALUE_PAGE_SIZE: u64 = 50;
-const LABEL_PAGE_SIZE: u64 = 100;
-const BLOCKER_PAGE_SIZE: u64 = 20;
+const LABEL_PAGE_SIZE: u64 = 50;
+// Blocker sub-queries are nested several connections deep, so `blockedBy` uses a small
+// page size to stay under GitHub's GraphQL node-count limit (500,000). The deepest path
+// is items × blockedBy × projectItems × fieldValues; the nested projectItems/fieldValues
+// page sizes are kept small (literals `5`/`10`) directly in the query fragments below.
+const BLOCKER_PAGE_SIZE: u64 = 10;
 
 /// Errors raised by tracker implementations (SPEC §11.4).
 #[derive(Debug, thiserror::Error)]
@@ -582,10 +586,10 @@ fragment SymphonyIssue on Issue {
       number
       state
       repository { name owner { login } }
-      projectItems(first: 20) {
+      projectItems(first: 5) {
         nodes {
           project { number owner { ... on Organization { login } ... on User { login } } }
-          fieldValues(first: $fieldValuePageSize) { nodes { ...SymphonyFieldValue } }
+          fieldValues(first: 10) { nodes { ...SymphonyFieldValue } }
         }
       }
     }
@@ -629,7 +633,7 @@ fragment SymphonyIssueWithProjectItems on Issue {
   updatedAt
   repository { name owner { login } }
   labels(first: $labelPageSize) { nodes { name } }
-  projectItems(first: 20) {
+  projectItems(first: 5) {
     nodes {
       project { number owner { ... on Organization { login } ... on User { login } } }
       fieldValues(first: $fieldValuePageSize) { nodes { ...SymphonyFieldValue } }
@@ -642,10 +646,10 @@ fragment SymphonyIssueWithProjectItems on Issue {
       number
       state
       repository { name owner { login } }
-      projectItems(first: 20) {
+      projectItems(first: 5) {
         nodes {
           project { number owner { ... on Organization { login } ... on User { login } } }
-          fieldValues(first: $fieldValuePageSize) { nodes { ...SymphonyFieldValue } }
+          fieldValues(first: 10) { nodes { ...SymphonyFieldValue } }
         }
       }
     }
