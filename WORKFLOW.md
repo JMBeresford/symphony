@@ -10,15 +10,15 @@ tracker:
   token: $GITHUB_TOKEN
   # The org/user that owns the Projects v2 board, plus the board number.
   owner: jmberesford
-  project_number: 7
+  project_number: 9
   # Projects v2 single-select fields that map to issue state and priority.
   status_field: Status
   priority_field: Priority
   # An issue must carry every required label (case-insensitive) to be dispatched.
   required_labels: []
   # Status option names treated as dispatchable / terminal.
-  active_states: ["Backlog", "In Progress", "In Review"]
-  terminal_states: ["Done", "Closed", "Cancelled", "Canceled", "Duplicate"]
+  active_states: ["Ready", "In Progress", "In Review"]
+  terminal_states: ["Done"]
 
 polling:
   interval_ms: 30000
