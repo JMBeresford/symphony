@@ -467,7 +467,7 @@ fn normalize_labels(labels: Option<&Value>) -> Vec<String> {
 
 fn normalize_blockers(issue: &Value, config: &TrackerConfig) -> Vec<BlockerRef> {
     issue
-        .pointer("/issueDependenciesBlockedBy/nodes")
+        .pointer("/blockedBy/nodes")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
@@ -531,7 +531,7 @@ fn optional_datetime(value: &Value, key: &str) -> Result<Option<DateTime<Utc>>, 
 
 /// Query all items from a GitHub Projects v2 board, trying both organization and user owner lookups.
 pub fn project_items_query() -> &'static str {
-    // Blockers use GitHub's Issue.issueDependenciesBlockedBy connection. This field is
+    // Blockers use GitHub's Issue.blockedBy connection. This field is
     // isolated here because GitHub's dependencies schema may drift (SPEC §11.2).
     r#"
 query SymphonyProjectItems(
@@ -575,7 +575,7 @@ fragment SymphonyIssue on Issue {
   updatedAt
   repository { name owner { login } }
   labels(first: $labelPageSize) { nodes { name } }
-  issueDependenciesBlockedBy(first: $blockerPageSize) {
+  blockedBy(first: $blockerPageSize) {
     nodes {
       __typename
       id
@@ -635,7 +635,7 @@ fragment SymphonyIssueWithProjectItems on Issue {
       fieldValues(first: $fieldValuePageSize) { nodes { ...SymphonyFieldValue } }
     }
   }
-  issueDependenciesBlockedBy(first: $blockerPageSize) {
+  blockedBy(first: $blockerPageSize) {
     nodes {
       __typename
       id
@@ -736,7 +736,7 @@ mod tests {
             "updatedAt": "2026-06-02T00:00:00Z",
             "repository": { "name": repo, "owner": { "login": "acme" } },
             "labels": { "nodes": [{ "name": " Bug " }, { "name": "BACKEND" }] },
-            "issueDependenciesBlockedBy": { "nodes": [] }
+            "blockedBy": { "nodes": [] }
         })
     }
 
@@ -793,7 +793,7 @@ mod tests {
     #[tokio::test]
     async fn normalization_lowercases_labels_priority_none_and_blockers() {
         let mut blocked = issue("I1", "web", 42, "Blocked");
-        blocked["issueDependenciesBlockedBy"] = json!({
+        blocked["blockedBy"] = json!({
             "nodes": [{
                 "__typename": "Issue",
                 "id": "B1",
@@ -926,10 +926,16 @@ mod tests {
         assert!(project_query.contains("organization(login: $owner)"));
         assert!(project_query.contains("user(login: $owner)"));
         assert!(project_query.contains("projectV2(number: $number)"));
-        assert!(project_query.contains("issueDependenciesBlockedBy"));
+        // Issue dependencies use GitHub's `Issue.blockedBy` connection (not the
+        // non-existent `issueDependenciesBlockedBy`). Guard against regressions and
+        // against declaring `$blockerPageSize` without using it.
+        assert!(project_query.contains("blockedBy(first: $blockerPageSize)"));
+        assert!(!project_query.contains("issueDependenciesBlockedBy"));
 
         let nodes_query = issue_nodes_query();
         assert!(nodes_query.contains("nodes(ids: $ids)"));
         assert!(nodes_query.contains("projectItems"));
+        assert!(nodes_query.contains("blockedBy(first: $blockerPageSize)"));
+        assert!(!nodes_query.contains("issueDependenciesBlockedBy"));
     }
 }
